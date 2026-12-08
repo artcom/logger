@@ -2,7 +2,7 @@ import assert from "node:assert"
 import { test } from "node:test"
 import { Writable } from "node:stream"
 
-import { createLogger, Winston } from "../src/main"
+import { createLogger, Logger, Winston } from "../src/main"
 
 function capture(options: Parameters<typeof createLogger>[0] = {}, level = "debug") {
   const lines: string[] = []
@@ -148,5 +148,43 @@ test("transport at level warning drops info and debug", () => {
   assert.deepStrictEqual(
     entries().map((e) => e.level),
     ["critical", "error", "warning"]
+  )
+})
+
+test("other npm and syslog method names are compile errors", () => {
+  const { logger } = capture()
+  // @ts-expect-error help is not a level
+  void logger.help
+  // @ts-expect-error data is not a level
+  void logger.data
+  // @ts-expect-error prompt is not a level
+  void logger.prompt
+  // @ts-expect-error input is not a level
+  void logger.input
+  // @ts-expect-error emerg is not a level
+  void logger.emerg
+  // @ts-expect-error alert is not a level
+  void logger.alert
+  // @ts-expect-error crit is not a level
+  void logger.crit
+  // @ts-expect-error notice is not a level
+  void logger.notice
+  // @ts-expect-error isWarnEnabled belongs to a removed level
+  void logger.isWarnEnabled
+})
+
+test("child logger has the five levels and no removed methods", () => {
+  const { logger, entries } = capture()
+  const child: Logger = logger.child({ service: "s" })
+  child.critical("c")
+  child.warning("w")
+  // @ts-expect-error warn is no longer a level
+  assert.strictEqual(child.warn, undefined)
+  assert.deepStrictEqual(
+    entries().map((e) => [e.level, e.service]),
+    [
+      ["critical", "s"],
+      ["warning", "s"],
+    ]
   )
 })
