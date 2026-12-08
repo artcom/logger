@@ -10,6 +10,12 @@ Install this library via npm:
 npm install @artcom/logger
 ```
 
+Pre-releases of the next major version (see [Migrating from 1.x](#migrating-from-1x)) are published under the `next` dist-tag:
+
+```bash
+npm install @artcom/logger@next
+```
+
 Use as follows:
 
 ```javascript
