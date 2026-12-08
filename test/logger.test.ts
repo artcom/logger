@@ -67,3 +67,86 @@ test("Winston is re-exported", () => {
   assert.strictEqual(typeof Winston.createLogger, "function")
   assert.strictEqual(typeof Winston.transports.Console, "function")
 })
+
+for (const level of ["critical", "error", "warning", "info", "debug"] as const) {
+  test(`${level} logs its own level name`, () => {
+    const { logger, entries } = capture()
+    logger[level]("x")
+    assert.strictEqual(entries()[0].level, level)
+    assert.strictEqual(entries()[0].message, "x")
+  })
+}
+
+test("removed npm level methods are compile errors and undefined at runtime", () => {
+  const { logger } = capture()
+  // @ts-expect-error warn is no longer a level
+  assert.strictEqual(logger.warn, undefined)
+  // @ts-expect-error http is no longer a level
+  assert.strictEqual(logger.http, undefined)
+  // @ts-expect-error verbose is no longer a level
+  assert.strictEqual(logger.verbose, undefined)
+  // @ts-expect-error silly is no longer a level
+  assert.strictEqual(logger.silly, undefined)
+})
+
+test("logger has exactly the five level methods", () => {
+  const { logger } = capture()
+  const unwanted = [
+    "warn",
+    "http",
+    "verbose",
+    "silly",
+    "help",
+    "data",
+    "prompt",
+    "input",
+    "emerg",
+    "alert",
+    "crit",
+    "notice",
+  ]
+  for (const name of unwanted) {
+    assert.strictEqual((logger as unknown as Record<string, unknown>)[name], undefined, name)
+  }
+  for (const name of ["critical", "error", "warning", "info", "debug"]) {
+    assert.strictEqual(typeof (logger as unknown as Record<string, unknown>)[name], "function")
+  }
+})
+
+test("default transport passes all five levels", () => {
+  const written: string[] = []
+  const originalWrite = process.stdout.write
+  process.stdout.write = ((chunk: string | Uint8Array) => {
+    written.push(chunk.toString())
+    return true
+  }) as typeof process.stdout.write
+  try {
+    const logger = createLogger()
+    logger.critical("a")
+    logger.error("b")
+    logger.warning("c")
+    logger.info("d")
+    logger.debug("e")
+  } finally {
+    process.stdout.write = originalWrite
+  }
+  const levels = written
+    .join("")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line).level)
+  assert.deepStrictEqual(levels, ["critical", "error", "warning", "info", "debug"])
+})
+
+test("transport at level warning drops info and debug", () => {
+  const { logger, entries } = capture({}, "warning")
+  logger.critical("a")
+  logger.error("b")
+  logger.warning("c")
+  logger.info("d")
+  logger.debug("e")
+  assert.deepStrictEqual(
+    entries().map((e) => e.level),
+    ["critical", "error", "warning"]
+  )
+})
