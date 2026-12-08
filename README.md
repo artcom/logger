@@ -24,6 +24,16 @@ Additional options are supported:
 - `transports`: is the array of transports managed by [Winston](https://github.com/winstonjs/winston)
 - `keyOrder` is the array specifying the order of message keys (e.g. ["timestamp", "level", "message"]), additional keys are placed after these keys by insertion order
 
+## Timestamps
+
+By default each entry gets a `timestamp` in local time. To log a timestamp of your own, pass it as `timestamp` in the meta object:
+
+```javascript
+logger.info("Sensor reading", { timestamp: "2026-11-06T16:00:00.000000Z" });
+```
+
+The caller's value is logged exactly as given, without parsing or conversion, so it may be any type and keeps any precision. In that case the logger adds `loggedAt`, the time of the log call as an ISO 8601 UTC string, as the last key (or where `keyOrder` places it). A `loggedAt` passed by the caller is dropped and replaced by the logger's value. Without a caller `timestamp` (absent, `undefined` or `null`) there is no `loggedAt` key.
+
 ## Log levels
 
 The logger has exactly five levels, from most to least severe:
@@ -51,6 +61,7 @@ A transport logs its own level and everything more severe. The default console t
 - `warn` becomes `warning`.
 - `http`, `verbose` and `silly` are removed and have no replacement.
 - `critical` is new.
+- A `timestamp` passed in the meta object is no longer overwritten. It is logged as given and the logging time is added as `loggedAt`.
 - Transport `level` option values must be renamed too: `level: "warn"` becomes `"warning"`, and `"http"`, `"verbose"` and `"silly"` become `"debug"`. The old names are not rejected, but the transport then silently drops all messages.
 
 The returned logger is no longer typed as `Winston.Logger`, because that type still offers `warn`, `http`, `verbose` and `silly`. Code that annotates a variable with `Winston.Logger` fails to compile. Use the exported `Logger` type or `ReturnType<typeof createLogger>` instead:
