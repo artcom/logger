@@ -210,3 +210,147 @@ test("removed methods are not reachable by chaining", () => {
   // @ts-expect-error rejections.logger is our Logger, which has no warn
   void logger.rejections.logger.warn
 })
+
+const callerTimestamp = "2026-11-06T16:00:00.000000Z"
+const levels = ["critical", "error", "warning", "info", "debug"] as const
+
+function assertLoggedAt(value: unknown, before: number, after: number) {
+  assert.strictEqual(typeof value, "string")
+  const text = value as string
+  assert.match(text, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  assert.strictEqual(new Date(text).toISOString(), text)
+  const time = new Date(text).getTime()
+  assert.ok(time >= before && time <= after, `${text} outside call window`)
+}
+
+test("caller timestamp is kept exactly and loggedAt is the call time in ISO UTC", () => {
+  const { logger, entries } = capture()
+  const before = Date.now()
+  logger.info("m", { timestamp: callerTimestamp })
+  const after = Date.now()
+  const [entry] = entries()
+  assert.strictEqual(entry.timestamp, callerTimestamp)
+  assertLoggedAt(entry.loggedAt, before, after)
+})
+
+test("non-string caller timestamp is written as given", () => {
+  const { logger, entries } = capture()
+  logger.info("m", { timestamp: 1762444800123 })
+  const [entry] = entries()
+  assert.strictEqual(entry.timestamp, 1762444800123)
+  assert.strictEqual(typeof entry.loggedAt, "string")
+})
+
+for (const level of levels) {
+  test(`${level} keeps a caller timestamp and adds loggedAt`, () => {
+    const { logger, entries } = capture()
+    const before = Date.now()
+    logger[level]("m", { timestamp: callerTimestamp })
+    const after = Date.now()
+    const [entry] = entries()
+    assert.strictEqual(entry.level, level)
+    assert.strictEqual(entry.timestamp, callerTimestamp)
+    assertLoggedAt(entry.loggedAt, before, after)
+  })
+}
+
+test("Error with its own timestamp keeps it and adds loggedAt", () => {
+  const { logger, entries } = capture()
+  const err = Object.assign(new Error("boom"), { timestamp: callerTimestamp })
+  const before = Date.now()
+  logger.error(err)
+  const after = Date.now()
+  const [entry] = entries()
+  assert.strictEqual(entry.message, "boom")
+  assert.strictEqual(entry.timestamp, callerTimestamp)
+  assert.ok(Array.isArray(entry.stack))
+  assertLoggedAt(entry.loggedAt, before, after)
+})
+
+test("{ message: err, timestamp } keeps the timestamp and adds loggedAt", () => {
+  const { logger, entries } = capture()
+  const before = Date.now()
+  logger.error({ message: new Error("boom"), timestamp: callerTimestamp } as never)
+  const after = Date.now()
+  const [entry] = entries()
+  assert.strictEqual(entry.message, "boom")
+  assert.strictEqual(entry.timestamp, callerTimestamp)
+  assert.ok(Array.isArray(entry.stack))
+  assertLoggedAt(entry.loggedAt, before, after)
+})
+
+for (const [name, meta] of [
+  ["absent", undefined],
+  ["undefined", { timestamp: undefined }],
+  ["null", { timestamp: null }],
+] as const) {
+  test(`${name} timestamp gives local-time timestamp and no loggedAt`, () => {
+    const { logger, entries } = capture()
+    const before = new Date().toLocaleString()
+    logger.info("m", meta as never)
+    const after = new Date().toLocaleString()
+    const [entry] = entries()
+    assert.ok(
+      entry.timestamp === before || entry.timestamp === after,
+      `${entry.timestamp} is not local time (${before})`
+    )
+    assert.ok(!("loggedAt" in entry))
+    assert.deepStrictEqual(Object.keys(entry), ["timestamp", "level", "message"])
+  })
+}
+
+test("caller loggedAt without timestamp is untouched (1.6.0 output)", () => {
+  const { logger, entries } = capture()
+  logger.info("m", { loggedAt: "mine" })
+  const [entry] = entries()
+  assert.strictEqual(entry.loggedAt, "mine")
+  assert.deepStrictEqual(Object.keys(entry), ["timestamp", "level", "message", "loggedAt"])
+})
+
+test("caller loggedAt with timestamp is replaced and ends up last", () => {
+  const { logger, entries } = capture()
+  const before = Date.now()
+  logger.info("m", { loggedAt: "mine", extra: 1, timestamp: callerTimestamp })
+  const after = Date.now()
+  const [entry] = entries()
+  assert.notStrictEqual(entry.loggedAt, "mine")
+  assertLoggedAt(entry.loggedAt, before, after)
+  assert.deepStrictEqual(Object.keys(entry), ["timestamp", "level", "message", "extra", "loggedAt"])
+})
+
+test("key order with a caller timestamp is timestamp, level, message, loggedAt", () => {
+  const { logger, entries } = capture()
+  logger.info("m", { timestamp: callerTimestamp })
+  assert.deepStrictEqual(Object.keys(entries()[0]), ["timestamp", "level", "message", "loggedAt"])
+})
+
+test("keyOrder can place loggedAt", () => {
+  const { logger, entries } = capture({ keyOrder: ["loggedAt", "message", "level", "timestamp"] })
+  logger.info("m", { timestamp: callerTimestamp })
+  assert.deepStrictEqual(Object.keys(entries()[0]), ["loggedAt", "message", "level", "timestamp"])
+})
+
+test("non-string stack field does not throw and is logged as given", () => {
+  const { logger, entries } = capture()
+  assert.doesNotThrow(() => logger.info("m", { stack: { frames: 1 } }))
+  assert.deepStrictEqual(entries()[0].stack, { frames: 1 })
+})
+
+test("message Error with a non-string stack does not throw", () => {
+  const { logger, entries } = capture()
+  const err = new Error("boom")
+  Object.defineProperty(err, "stack", { value: { odd: true }, enumerable: false })
+  assert.doesNotThrow(() => logger.error({ message: err } as never))
+  assert.strictEqual(entries()[0].message, "boom")
+  assert.deepStrictEqual(entries()[0].stack, { odd: true })
+})
+
+test("Error stack is still an array of lines", () => {
+  const { logger, entries } = capture()
+  const err = new Error("boom")
+  logger.error(err)
+  assert.deepStrictEqual(entries()[0].stack, (err.stack as string).split("\n"))
+  const second = capture()
+  second.logger.error({ message: err } as never)
+  assert.deepStrictEqual(second.entries()[0].stack, (err.stack as string).split("\n"))
+})
