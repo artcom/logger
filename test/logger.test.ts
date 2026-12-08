@@ -205,4 +205,8 @@ test("removed methods are not reachable by chaining", () => {
   void logger.setMaxListeners(10).warn
   // @ts-expect-error startTimer().logger is our Logger, which has no warn
   void logger.startTimer().logger.warn
+  // @ts-expect-error exceptions.logger is our Logger, which has no warn
+  void logger.exceptions.logger.warn
+  // @ts-expect-error rejections.logger is our Logger, which has no warn
+  void logger.rejections.logger.warn
 })

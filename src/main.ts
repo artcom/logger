@@ -55,6 +55,8 @@ type RemovedMember =
   | "close"
   | "profile"
   | "startTimer"
+  | "exceptions"
+  | "rejections"
   | ChainableMember
 
 // Winston's Profiler, except that `logger` is our Logger so chained calls stay typed
@@ -63,6 +65,10 @@ type Profiler = {
   start: number
   done(info?: any): boolean
 }
+
+// Winston's ExceptionHandler and RejectionHandler, except that `logger` is our Logger
+type ExceptionHandler = Omit<Winston.ExceptionHandler, "logger"> & { logger: Logger }
+type RejectionHandler = Omit<Winston.RejectionHandler, "logger"> & { logger: Logger }
 
 type LeveledLogMethod = {
   (message: string, callback: Winston.LogCallback): Logger
@@ -84,6 +90,8 @@ export type Logger = Omit<Winston.Logger, RemovedMember | Level> &
   Record<Level, LeveledLogMethod> &
   Record<ChainableMember, (...args: any[]) => Logger> & {
     log: LogMethod
+    exceptions: ExceptionHandler
+    rejections: RejectionHandler
     add(transport: Winston.transport): Logger
     remove(transport: Winston.transport): Logger
     clear(): Logger
