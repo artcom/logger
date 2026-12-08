@@ -101,13 +101,17 @@ export type Logger = Omit<Winston.Logger, RemovedMember | Level> &
     child(options: object): Logger
   }
 
+function splitStack(stack: any) {
+  return typeof stack === "string" ? stack.split("\n") : stack
+}
+
 function resolveError(obj: any) {
   return {
     ...obj,
     level: obj.level,
     [LEVEL]: obj[LEVEL as any] || obj.level,
     message: obj.message,
-    stack: obj.stack.split("\n"),
+    stack: splitStack(obj.stack),
   }
 }
 
@@ -122,14 +126,14 @@ function resolveErrors(obj: any) {
       ...obj,
       ...obj.message,
       message,
-      stack: stack.split("\n"),
+      stack: splitStack(stack),
     }
   }
 
   if (obj.stack) {
     return {
       ...obj,
-      stack: obj.stack.split("\n"),
+      stack: splitStack(obj.stack),
     }
   }
 
@@ -138,6 +142,8 @@ function resolveErrors(obj: any) {
 
 const toJson = Winston.format((info: any, keyOrderObj) => {
   info = resolveErrors(info)
+  const callerTimestamp = info.timestamp
+  const now = new Date()
 
   for (const prop in info) {
     if (info[prop] instanceof Error) {
@@ -145,7 +151,12 @@ const toJson = Winston.format((info: any, keyOrderObj) => {
     }
   }
 
-  info.timestamp = new Date().toLocaleString()
+  if (callerTimestamp != null) {
+    delete info.loggedAt
+    info.loggedAt = now.toISOString()
+  } else {
+    info.timestamp = now.toLocaleString()
+  }
   info[MESSAGE as any] = stringify(Object.assign({}, keyOrderObj, info))
   return info
 })
