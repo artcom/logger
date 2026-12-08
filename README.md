@@ -51,6 +51,7 @@ A transport logs its own level and everything more severe. The default console t
 - `warn` becomes `warning`.
 - `http`, `verbose` and `silly` are removed and have no replacement.
 - `critical` is new.
+- Transport `level` option values must be renamed too: `level: "warn"` becomes `"warning"`, and `"http"`, `"verbose"` and `"silly"` become `"debug"`. The old names are not rejected, but the transport then silently drops all messages.
 
 The returned logger is no longer typed as `Winston.Logger`, because that type still offers `warn`, `http`, `verbose` and `silly`. Code that annotates a variable with `Winston.Logger` fails to compile. Use the exported `Logger` type or `ReturnType<typeof createLogger>` instead:
 
