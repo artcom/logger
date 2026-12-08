@@ -7,6 +7,31 @@ const stringify = configure({ deterministic: false })
 
 export { Winston }
 
+const levels = { critical: 0, error: 1, warning: 2, info: 3, debug: 4 }
+
+type Level = keyof typeof levels
+
+type RemovedMember =
+  | "warn"
+  | "help"
+  | "data"
+  | "prompt"
+  | "http"
+  | "verbose"
+  | "input"
+  | "silly"
+  | "emerg"
+  | "alert"
+  | "crit"
+  | "notice"
+  | "isWarnEnabled"
+  | "isVerboseEnabled"
+  | "isSillyEnabled"
+  | "child"
+
+export type Logger = Omit<Winston.Logger, RemovedMember | Level> &
+  Record<Level, Winston.LeveledLogMethod> & { child(options: object): Logger }
+
 function resolveError(obj: any) {
   return {
     ...obj,
@@ -59,8 +84,12 @@ const toJson = Winston.format((info: any, keyOrderObj) => {
 export function createLogger({
   transports = [new Winston.transports.Console({ level: "debug" })],
   keyOrder = ["timestamp", "level", "message"],
-} = {}): Winston.Logger {
+} = {}): Logger {
   const keyOrderObj = keyOrder.reduce((acc: any, key: string) => ({ ...acc, [key]: null }), {})
 
-  return Winston.createLogger({ format: toJson(keyOrderObj), transports })
+  return Winston.createLogger({
+    levels,
+    format: toJson(keyOrderObj),
+    transports,
+  }) as unknown as Logger
 }
