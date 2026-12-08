@@ -188,3 +188,21 @@ test("child logger has the five levels and no removed methods", () => {
     ]
   )
 })
+
+test("removed methods are not reachable by chaining", () => {
+  const { logger } = capture()
+  // @ts-expect-error info returns Logger, which has no warn
+  void logger.info("x").warn
+  // @ts-expect-error log returns Logger, which has no warn
+  void logger.log("info", "x").warn
+  // @ts-expect-error add returns Logger, which has no warn
+  void logger.add(new Winston.transports.Console()).warn
+  // @ts-expect-error on returns Logger, which has no warn
+  void logger.on("error", console.error).warn
+  // @ts-expect-error end returns Logger, which has no warn
+  void logger.end().warn
+  // @ts-expect-error setMaxListeners returns Logger, which has no warn
+  void logger.setMaxListeners(10).warn
+  // @ts-expect-error startTimer().logger is our Logger, which has no warn
+  void logger.startTimer().logger.warn
+})

@@ -11,6 +11,26 @@ const levels = { critical: 0, error: 1, warning: 2, info: 3, debug: 4 }
 
 type Level = keyof typeof levels
 
+// Stream and EventEmitter members that return `this`, which would resolve to Winston.Logger
+type ChainableMember =
+  | "addListener"
+  | "off"
+  | "on"
+  | "once"
+  | "prependListener"
+  | "prependOnceListener"
+  | "removeAllListeners"
+  | "removeListener"
+  | "setMaxListeners"
+  | "destroy"
+  | "end"
+  | "pause"
+  | "resume"
+  | "setDefaultEncoding"
+  | "setEncoding"
+  | "unpipe"
+  | "wrap"
+
 type RemovedMember =
   | "warn"
   | "help"
@@ -28,9 +48,50 @@ type RemovedMember =
   | "isVerboseEnabled"
   | "isSillyEnabled"
   | "child"
+  | "log"
+  | "add"
+  | "remove"
+  | "clear"
+  | "close"
+  | "profile"
+  | "startTimer"
+  | ChainableMember
+
+// Winston's Profiler, except that `logger` is our Logger so chained calls stay typed
+type Profiler = {
+  logger: Logger
+  start: number
+  done(info?: any): boolean
+}
+
+type LeveledLogMethod = {
+  (message: string, callback: Winston.LogCallback): Logger
+  (message: string, meta: any, callback: Winston.LogCallback): Logger
+  (message: string, ...meta: any[]): Logger
+  (message: any): Logger
+  (infoObject: object): Logger
+}
+
+type LogMethod = {
+  (level: string, message: string, callback: Winston.LogCallback): Logger
+  (level: string, message: string, meta: any, callback: Winston.LogCallback): Logger
+  (level: string, message: string, ...meta: any[]): Logger
+  (entry: Winston.LogEntry): Logger
+  (level: string, message: any): Logger
+}
 
 export type Logger = Omit<Winston.Logger, RemovedMember | Level> &
-  Record<Level, Winston.LeveledLogMethod> & { child(options: object): Logger }
+  Record<Level, LeveledLogMethod> &
+  Record<ChainableMember, (...args: any[]) => Logger> & {
+    log: LogMethod
+    add(transport: Winston.transport): Logger
+    remove(transport: Winston.transport): Logger
+    clear(): Logger
+    close(): Logger
+    profile(id: string | number, meta?: Winston.LogEntry): Logger
+    startTimer(): Profiler
+    child(options: object): Logger
+  }
 
 function resolveError(obj: any) {
   return {
