@@ -7,11 +7,12 @@
     "lib/"
   ],
   "scripts": {
-    "format": "prettier --write src",
-    "lint": "eslint --ext .ts src --fix",
+    "format": "prettier --write src test",
+    "lint": "eslint --ext .ts src test --fix",
+    "test": "tsc -p tsconfig.test.json && node --test build-test/test/*.test.js",
     "build": "tsc",
     "build:watch": "tsc -w",
-    "prepublishOnly": "npm run lint && npm run build"
+    "prepublishOnly": "npm run lint && npm run build && npm test"
   },
   "repository": {
     "type": "git",
