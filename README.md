@@ -32,6 +32,18 @@ By default each entry gets a `timestamp` in local time. To log a timestamp of yo
 logger.info("Sensor reading", { timestamp: "2026-11-06T16:00:00.000000Z" });
 ```
 
+The entry then contains the caller's `timestamp` and, as the last key, `loggedAt`:
+
+```json
+{"timestamp":"2026-11-06T16:00:00.000000Z","level":"info","message":"Sensor reading","loggedAt":"2026-12-09T19:07:45.465Z"}
+```
+
+Without a caller `timestamp` the entry has the local-time `timestamp` only:
+
+```json
+{"timestamp":"12/9/2026, 8:07:45 PM","level":"info","message":"Hello world!"}
+```
+
 The caller's value is logged exactly as given, without parsing or conversion, so it may be any type and keeps any precision. In that case the logger adds `loggedAt`, the time of the log call as an ISO 8601 UTC string, as the last key (or where `keyOrder` places it). A `loggedAt` passed by the caller is dropped and replaced by the logger's value. Without a caller `timestamp` (absent, `undefined` or `null`) there is no `loggedAt` key.
 
 ## Log levels
